@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Filtro Motivacional Energético</title>
+  <style>
+    html, body {
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Poppins', sans-serif;
+    }
+    #container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+    video {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 1;
+    }
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .motivation {
+      position: absolute;
+      bottom: 10%;
+      width: 100%;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 0 20px #ff6600;
+      z-index: 3;
+      animation: fadeIn 1s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="overlay"></canvas>
+    <div class="motivation" id="motivation">💥 ¡Eres imparable! 💪</div>
+  </div>
+
+  <!-- Three.js + MediaPipe -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4/face_mesh.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+    const ctx = overlay.getContext('2d');
+    const motivation = document.getElementById('motivation');
+    const messages = [
+      "🔥 ¡Tú puedes lograrlo!",
+      "💪 ¡Nada te detiene!",
+      "🚀 ¡Eres pura energía!",
+      "🌟 ¡Brillas con fuerza!",
+      "⚡ ¡Da tu mejor versión!"
+    ];
+
+    // Configuración del video
+    async function initCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
+    }
+
+    // Partículas energéticas
+    const particles = [];
+    function createParticle(x, y) {
+      particles.push({
+        x, y,
+        r: Math.random() * 5 + 2,
+        color: `hsl(${Math.random() * 360}, 100%, 60%)`,
+        vx: (Math.random() - 0.5) * 3,
+        vy: (Math.random() - 0.5) * 3,
+        life: 100
+      });
+    }
+
+    function updateParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+    }
+
+    // FaceMesh para detección facial
+    const faceMesh = new FaceMesh({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4/${file}` });
+    faceMesh.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    faceMesh.onResults((results) => {
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+        const face = results.multiFaceLandmarks[0];
+        // Punto de la nariz (centro)
+        const nose = face[1];
+        const x = nose.x * overlay.width;
+        const y = nose.y * overlay.height;
+        // Generar partículas alrededor del rostro
+        for (let i = 0; i < 10; i++) createParticle(x + (Math.random() * 100 - 50), y + (Math.random() * 100 - 50));
+        // Mostrar mensaje aleatorio
+        if (Math.random() < 0.02) {
+          motivation.textContent = messages[Math.floor(Math.random() * messages.length)];
+          motivation.style.animation = "none";
+          setTimeout(() => motivation.style.animation = "fadeIn 1s ease-out", 50);
+        }
+      }
+      updateParticles();
+      drawParticles();
+    });
+
+    // Cámara MediaPipe
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        await faceMesh.send({ image: video });
+      },
+      width: 1280,
+      height: 720
+    });
+    camera.start();
+
+    initCamera();
+  </script>
+</body>
+</html>
